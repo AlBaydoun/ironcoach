@@ -416,7 +416,7 @@ const App = {
     grid.innerHTML = list.map(e => {
       const ok = e.eq.every(id => this.state.equipment[id]);
       return `<button class="ex-card" data-ex="${e.id}" style="${ok ? '' : 'opacity:.5'}">
-        <div class="ex-thumb"><span class="gtag badge" style="border-color:${IC.GROUPS[e.g].color}66;color:${IC.GROUPS[e.g].color}">${IC.GROUPS[e.g].name}</span><div data-thumb="${e.id}"></div></div>
+        <div class="ex-thumb"><div data-thumb="${e.id}"></div><img class="ex-photo" src="assets/ex/${e.id}.jpg" loading="lazy" alt="" onerror="this.remove()"><span class="gtag badge" style="border-color:${IC.GROUPS[e.g].color}66;color:${IC.GROUPS[e.g].color}">${IC.GROUPS[e.g].name}</span></div>
         <div class="ex-body">
           <div class="ex-name">${e.n}</div>
           <div class="ex-eq">${e.eq.length ? e.eq.map(id => { const eq = IC.EQUIPMENT.find(x => x.id === id); return `<span class="badge">${eq ? eq.name : id}</span>`; }).join('') : '<span class="badge">bodyweight</span>'}${ok ? '' : '<span class="badge" style="color:var(--bad)">not in your gym</span>'}</div>
@@ -449,6 +449,7 @@ const App = {
         ${e.cmp ? '<span class="badge">COMPOUND</span>' : '<span class="badge">ISOLATION</span>'}
         <span class="badge">${IC.LEVELS[e.lvl].name}</span>
       </div>
+      <img class="exd-photo" src="assets/ex/${id}.jpg" alt="" onerror="this.remove()">
       <div class="exd-anim"><div id="exd-anim-box"></div></div>
       <div class="exd-phase" id="exd-phase"></div>
       <div class="sec-title" style="margin-top:6px">How to do it</div>

@@ -1,5 +1,5 @@
 /* IronCoach service worker — network-first with offline fallback */
-const CACHE = 'ironcoach-v1';
+const CACHE = 'ironcoach-v2';
 const ASSETS = [
   './', './index.html', './css/style.css', './manifest.webmanifest',
   './js/data.js', './js/anim.js', './js/charts.js', './js/coach.js', './js/workout.js', './js/app.js',

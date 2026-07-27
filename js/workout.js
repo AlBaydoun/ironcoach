@@ -346,6 +346,7 @@ renderGuided(){
         <div class="rest-count" id="gd-count">${fmtT(Math.max(0,R.remain))}<small>${label}</small></div>
       </div>
 
+      <img class="wo-photo" src="assets/ex/${(ph.type === 'rest' && nxEx && ph.nextIi !== ph.ii ? nxEx : ex).id}.jpg" alt="" onerror="this.remove()">
       <div class="wo-anim" style="width:100%;max-width:420px"><div id="gd-anim"></div></div>
       <div class="wo-cue" id="gd-cue"></div>
 
@@ -413,6 +414,7 @@ renderManual(){
         <span class="badge">${R.mIdx+1}/${R.plan.items.length}</span>
       </div>
       <div class="wo-target">${it.sets} × <b>${it.repsLabel}</b> · rest <b>${it.rest}s</b>${it.finisher ? ' · <span style="color:var(--fire)">🔥 belly finisher</span>' : ''}</div>
+      <img class="wo-photo" src="assets/ex/${ex.id}.jpg" alt="" onerror="this.remove()">
       <div class="wo-anim"><div id="m-anim"></div></div>
       <div class="wo-cue" id="m-cue"></div>
       ${prev ? `<div class="ghost-prev">last time: ${prev.w} ${R.state.settings.units} × ${prev.reps}${prev.allHit ? ' → 📈 I raised your target' : ''}</div>` : ''}
