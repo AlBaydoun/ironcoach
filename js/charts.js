@@ -129,7 +129,7 @@ IC.donut = function(container, data, opts){
       'stroke-width': 13, 'stroke-dasharray': `${Math.max(0, frac * C - gapPx)} ${C}`,
       'stroke-dashoffset': -(acc * C) - gapPx / 2, 'stroke-linecap': 'butt',
       transform: 'rotate(-90 60 60)' }, svg);
-    seg.addEventListener('mousemove', e => showTip(e, `<b>${d.label}</b><br>${Math.round(frac * 100)}% · ${nice(d.value)} kg volume`));
+    seg.addEventListener('mousemove', e => showTip(e, `<b>${d.label}</b><br>${Math.round(frac * 100)}% · ${nice(d.value)} ${o.unit || ''}`));
     seg.addEventListener('mouseleave', hideTip);
     acc += frac;
   }

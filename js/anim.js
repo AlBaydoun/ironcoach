@@ -93,6 +93,7 @@ const PROPS = {
   treadmill:{ back: g => { rect2(g, 40, FLOOR-2, 140, 7, 3, DARK); line(g,[44,FLOOR-2],[44,96],4,DARK); line(g,[44,96],[62,92],4,DARK); } },
   bikeprop:{ back: g => { circ(g,[70,128],14,'none',DARK,4); circ(g,[136,128],14,'none',DARK,4); line(g,[70,128],[100,100],4,DARK); line(g,[136,128],[112,96],4,DARK); line(g,[112,96],[124,80],4,DARK); line(g,[120,80],[132,78],4,METAL); rect2(g,92,94,18,5,2,DARK,-10); } },
   ropesAnchor:{ back: g => { circ(g,[206,138],4,DARK); } },
+  dipbench:{ back: g => { rect2(g, 36, 104, 40, 8, 3, DARK); line(g,[42,112],[42,FLOOR],4,DARK); line(g,[70,112],[70,FLOOR],4,DARK); } },
   step:   { back: g => rect2(g, 76, FLOOR-10, 52, 10, 2, DARK) },
 };
 
@@ -209,6 +210,10 @@ flyFlat: { dur:2600, props:['bench','db'], phases:['Hug up together','Open to th
 pushup: { dur:2200, props:[], phases:['Push the floor away','Lower your chest'],
   frames:[ { px:100, py:120, torso:82, ua:-42, fa:52, th:-92, sh:-90, head:-14 },
            { px:100, py:106, torso:84, ua:4, fa:4, th:-93, sh:-91, head:-14 } ] },
+
+benchdip: { dur:2400, props:['dipbench'], phases:['Press up','Lower to 90° elbows'],
+  frames:[ { px:82, py:121, torso:0, ua:-82, fa:34, th:98, sh:12 },
+           { px:82, py:101, torso:0, ua:-14, fa:-14, th:40, sh:34 } ] },
 
 dip: { dur:2400, props:['dipbars'], phases:['Press up','Lower under control'],
   frames:[ { px:100, py:104, torso:20, ua:-30, fa:58, th:-30, sh:-140, head:-4 },
@@ -366,4 +371,12 @@ jumprope: { dur:700, props:['jumpropeArc'], phases:['Small hops','Wrists spin'],
   frames:[ { px:98, py:90, torso:4, ua:18, fa:95, uaF:18, faF:95, th:2, sh:2 },
            { px:98, py:85, torso:4, ua:22, fa:100, uaF:22, faF:100, th:6, sh:-14 } ] },
 };
+
+/* equipment-free versions of loaded movements */
+const bare = (id, arms) => { const d = IC.ANIMS[id];
+  return Object.assign({}, d, { props: [], frames: d.frames.map(f => Object.assign({}, f, arms || {})) }); };
+Object.assign(IC.ANIMS, {
+  bwsquat: bare('squat', { ua:88, fa:88, uaF:88, faF:88 }), bwlunge: bare('lunge'), bwcalf: bare('calf'),
+  bwbridge: bare('hipthrust', { ua:20, fa:20 }), latraise0: bare('latraise'),
+});
 })();

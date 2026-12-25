@@ -1,0 +1,15 @@
+{
+  "appId": "com.albaydoun.ironcoach",
+  "appName": "IronCoach",
+  "webDir": "www",
+  "backgroundColor": "#07090D",
+  "plugins": {
+    "LocalNotifications": {
+      "smallIcon": "ic_stat_dumbbell",
+      "iconColor": "#D8FF3E"
+    },
+    "SystemBars": {
+      "style": "DARK"
+    }
+  }
+}

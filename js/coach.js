@@ -17,24 +17,24 @@ const GROUP_WORDS = {
 const YES = /\b(yes|yeah|yep|ok|okay|sure|go|start|approve|approved|perfect|good|deal|let'?s go|lets go)\b/i;
 const NO  = /\b(no|nah|nope|another|different|change it|don'?t like|refuse|regenerate|something else|new plan|other plan|again)\b/i;
 
-function findGroups(t){
-  const found = [];
-  for (const g in GROUP_WORDS)
-    if (GROUP_WORDS[g].some(w => t.includes(w))) found.push(g);
-  return found;
-}
+const GROUP_RX = Object.fromEntries(Object.entries(GROUP_WORDS).map(([g, ws]) => [g, new RegExp(`\\b(${ws.join('|')})\\b`, 'i')]));
+const findGroups = t => Object.keys(GROUP_RX).filter(g => GROUP_RX[g].test(t));
 function findMinutes(t){
-  let m = t.match(/(\d+)\s*(?:min|mins|minute|minutes|m\b)/);
+  if (/hour and a half/.test(t)) return 90;
+  if (/half an hour|half hour/.test(t)) return 30;
+  let m = t.match(/(\d+(?:[.,]\d+)?)\s*(?:h|hr|hrs|hour|hours)\b/);
+  if (m) return Math.round(parseFloat(m[1].replace(',', '.')) * 60);
+  m = t.match(/(\d+)\s*-?\s*(?:min|mins|minute|minutes|m)\b/);
   if (m) return +m[1];
-  m = t.match(/(\d+(?:\.\d+)?)\s*(?:h\b|hr|hour|hours)/);
-  if (m) return Math.round(+m[1] * 60);
-  if (/hour and a half|1\.5 h/.test(t)) return 90;
-  if (/half an hour/.test(t)) return 30;
-  return null;
+  return /\b(an|one) hour\b/.test(t) ? 60 : null;
 }
+const clampMin = m => Math.min(180, Math.max(15, m));
+const isQuestion = t => /\?\s*$/.test(t) || /^(how|what|why|when|which|should|can|could|is|are|do|does|did|will|tell me|explain)\b/.test(t);
+const wantsBuild = t => /\b(build|make|give|create|plan|start|today|now|session for)\b/.test(t) || findMinutes(t) !== null;
+const kbHit = t => IC.KNOWLEDGE.find(k => k.k.some(w => t.includes(w)));
 
 const TIME_CHIPS = ['30 minutes','45 minutes','60 minutes','90 minutes'];
-const HOME_CHIPS = ['Train chest today 💥','Back day, 60 min','Leg day 🦵','Burn belly fat 🔥','How do I lose belly fat?','Quick 20-min session'];
+const HOME_CHIPS = ['Chest today, 45 min','Back day, 60 min','Leg day','Burn belly fat','How do I lose belly fat?','20 min session','How am I doing?'];
 
 IC.coach = {
   ctx: { pending: null, groups: null, minutes: null, seed: 0 },
@@ -45,74 +45,83 @@ IC.coach = {
   async handle(raw, state){
     const t = raw.toLowerCase().trim();
     const c = this.ctx;
-    const name = state.profile.name || 'champ';
+    const name = IC.esc(state.profile.name || 'champ');
     const goal = IC.GOALS[state.profile.goal];
+    const say = (html, chips, extra) => Object.assign({ msgs: [{ html }], chips: chips || HOME_CHIPS }, extra);
+    const question = isQuestion(t) && !wantsBuild(t);
 
-    /* --- waiting for a duration --- */
-    if (c.pending === 'time'){
-      const mins = findMinutes(t) || ((/^\d+$/.test(t)) ? +t : null);
-      if (mins) return this.propose(c.groups, Math.min(180, Math.max(15, mins)), state);
-      if (!NO.test(t) && findGroups(t).length === 0)
-        return { msgs: [{ html: `Just tell me a number, ${name} — how many minutes do you have? ⏱` }], chips: TIME_CHIPS };
+    /* pain always wins over every other intent */
+    if (IC.KNOWLEDGE[0].k.some(w => t.includes(w))) return say(IC.KNOWLEDGE[0].a.replace(/\n/g, '<br>'), ['Build me a session']);
+
+    if (c.pending === 'time' && !question){
+      const mins = findMinutes(t) || (/^\d+$/.test(t) ? +t : null);
+      if (mins) return this.propose(findGroups(t).length ? findGroups(t) : c.groups, clampMin(mins), state);
+      if (!findGroups(t).length) return say(`Just give me a number, ${name}. How many minutes do you have?`, TIME_CHIPS);
     }
 
-    /* --- a plan is on the table --- */
-    if (c.pending === 'plan'){
-      if (YES.test(t) && !NO.test(t))
-        return { msgs: [{ html: `<b>Let's go!</b> 🔥 Guided mode is on — I'll run the clock, sound the tones and count your rests. Just follow my lead.` }], action: 'start' };
-      if (NO.test(t)){
-        c.seed++;
-        return this.propose(c.groups, c.minutes, state, true);
+    if (c.pending === 'plan' && !question){
+      if (/\btime\b|shorter|longer/.test(t) && !findMinutes(t)){
+        c.pending = 'time';
+        return say('Sure. How long do you have?', TIME_CHIPS);
       }
-      const newMins = findMinutes(t);
-      if (newMins){ return this.propose(c.groups, newMins, state); }
+      if (!findGroups(t).length){
+        const mins = findMinutes(t);
+        if (mins) return this.propose(c.groups, clampMin(mins), state);
+        if (NO.test(t)){ c.seed++; return this.propose(c.groups, c.minutes, state, true); }
+        if (YES.test(t)){
+          c.pending = null;
+          return say(`<b>Let's go!</b> I'll run the clock and call every start, stop and rest.`, [], { action: 'start' });
+        }
+      }
     }
 
-    /* --- new training request --- */
+    if (/how am i doing|my progress|my stats|my records?|summary/.test(t)) return say(this.report(state), ['Build me a session','Belly-fat tip']);
+
+    if (/\btips?\b|\bhints?\b/.test(t)) return say(IC.rand(IC.BELLY_TIPS), ['Another tip','Build me a session']);
+
+    if (question){
+      const a = await this.answer(raw, t, state);
+      if (a) return say(a, ['Build me a session','Belly-fat tip']);
+    }
+
     const groups = findGroups(t);
-    const wantsTraining = /\b(train|workout|session|plan|build|program|today|gym)\b/.test(t) || groups.length > 0;
-    if (groups.length && wantsTraining){
-      const mins = findMinutes(t) || (state.profile.sessionLen || null);
-      if (mins) return this.propose(groups, mins, state);
-      c.pending = 'time'; c.groups = groups;
-      const label = groups.map(g => IC.GROUPS[g].name).join(' + ');
-      return { msgs: [{ html: `<b>${label}</b> — great choice, ${name}! 💪<br>How much time do you have in the gym today?` }], chips: TIME_CHIPS };
+    if (/full.?body|everything|whole body/.test(t)) groups.splice(0, 9, 'legs', 'chest', 'back');
+    if (/burn|fat/.test(t) && groups.length === 1 && groups[0] === 'core') groups.push('cardio');
+    if (groups.length){
+      c.seed = 0;
+      return this.propose(groups, clampMin(findMinutes(t) || state.profile.sessionLen || 45), state);
     }
-    if (wantsTraining && !groups.length){
+    if (/\b(train|workout|session|plan|build|program|today|gym|quick)\b/.test(t)){
+      const sug = IC.workout.suggestGroup(state), mins = findMinutes(t);
+      if (mins) { c.seed = 0; return this.propose([sug], clampMin(mins), state); }
       c.pending = null;
-      const sug = IC.workout.suggestGroup(state);
-      return { msgs: [{ html: `Ready when you are! What are we hitting today?<br><small style="color:var(--ink2)">My suggestion based on your history: <b>${IC.GROUPS[sug].name}</b></small>` }],
-               chips: Object.keys(IC.GROUPS).map(g => `${IC.GROUPS[g].name}`) };
+      return say(`What are we training today? From your history I'd pick <b>${IC.GROUPS[sug].name}</b>.`, [IC.GROUPS[sug].name, ...Object.keys(IC.GROUPS).filter(g => g !== sug).map(g => IC.GROUPS[g].name), 'Full body']);
     }
 
-    /* --- knowledge base --- */
-    const hit = IC.KNOWLEDGE.find(k => k.k.some(w => t.includes(w)));
-    if (hit) return { msgs: [{ html: hit.a.replace(/\n/g, '<br>') }], chips: ['Build me a session','More belly-fat tips','What should I eat?'] };
-
-    if (/belly.*tip|tip.*belly|more tip/.test(t))
-      return { msgs: [{ html: `🔥 <b>Belly-fat hint:</b><br>${IC.rand(IC.BELLY_TIPS)}` }], chips: ['Another tip','Burn belly fat 🔥','Build me a session'] };
-    if (/another tip/.test(t))
-      return { msgs: [{ html: `🔥 ${IC.rand(IC.BELLY_TIPS)}` }], chips: ['Another tip','Build me a session'] };
-
-    /* --- greetings / small talk --- */
     if (/^(hi|hey|hello|yo|sup|good (morning|evening|afternoon))\b/.test(t))
-      return { msgs: [{ html: `Hey ${name}! 👊 I'm your coach. Tell me what you want to train and how long you've got — I'll build the session, run the timers and call the shots. <br><br>Current goal: <b>${goal.icon} ${goal.name}</b>. ${goal.coach}` }], chips: HOME_CHIPS };
+      return say(`Hey ${name}! Tell me what you want to train and how long you've got, and I'll build it. Your goal right now: <b>${goal.name}</b>.`);
+    if (/thank|thx|great|awesome|nice/.test(t)) return say(`Anytime, ${name}. What's next?`);
 
-    if (/thank|thx|great|awesome|nice/.test(t))
-      return { msgs: [{ html: `Anytime, ${name}. That belly fat should be worried. 😤 What's next?` }], chips: HOME_CHIPS };
+    const a = await this.answer(raw, t, state);
+    return say(a || `I know training, belly fat, food and recovery best, ${name}. Try one of these, or connect Claude in Settings to ask me anything at all.`);
+  },
 
-    /* --- Claude API mode --- */
-    if (state.settings.apiKey){
-      try {
-        const answer = await this.askClaude(raw, state);
-        return { msgs: [{ html: answer.replace(/\n/g, '<br>') }], chips: ['Build me a session','Belly-fat tips 🔥'] };
-      } catch (err){
-        return { msgs: [{ html: `⚠️ Claude API error: <i>${(err && err.message) || err}</i><br>Falling back to my built-in brain — ask me about training, diet, belly fat, recovery… or tell me what to train!` }], chips: HOME_CHIPS };
-      }
-    }
+  async answer(raw, t, state){
+    const hit = kbHit(t), local = hit && hit.a.replace(/\n/g, '<br>');
+    if (!state.settings.apiKey) return local;
+    try { return await this.askClaude(state); }
+    catch(err){ return `${local ? local + '<br><br>' : ''}<small>Claude didn't answer: ${IC.esc(err.message || err)}</small>`; }
+  },
 
-    /* --- fallback --- */
-    return { msgs: [{ html: `I'm your training coach, ${name} — I'm sharpest on workouts, belly fat, diet and recovery. Try one of these, or connect the Claude API in Settings ⚙ to unlock full open conversation.` }], chips: HOME_CHIPS };
+  report(state){
+    const n = state.sessions.length;
+    if (!n) return 'No sessions logged yet. Finish one and I\'ll have numbers for you.';
+    const since = Date.now() - 28 * 864e5, recent = state.sessions.filter(s => s.date > since);
+    const waist = state.body.filter(b => b.waist), rec = Object.entries(IC.workout.records(state)).sort((a, b) => b[1].date - a[1].date).slice(0, 3);
+    const d = waist.length > 1 ? waist[waist.length - 1].waist - waist[0].waist : null;
+    return `<b>Last 4 weeks:</b> ${recent.length} sessions, ${IC.units.vol(recent.reduce((a, s) => a + (s.volume || 0), 0)).toLocaleString()} ${IC.units.name} moved.`
+      + (d !== null ? `<br><b>Waist:</b> ${d > 0 ? '+' : ''}${d.toFixed(1)} cm since you started.` : '<br>Log your waist in Progress so I can track the belly.')
+      + (rec.length ? '<br><b>Latest bests:</b><br>' + rec.map(([id, r]) => { const e = IC.exById(id); return e ? `• ${e.n}: ${IC.units.show(r.w)} ${IC.units.name} × ${r.reps}` : ''; }).filter(Boolean).join('<br>') : '');
   },
 
   /* build & present a plan */
@@ -121,31 +130,37 @@ IC.coach = {
     c.pending = 'plan'; c.groups = groups; c.minutes = minutes;
     const plan = IC.workout.buildSession(groups, minutes, state, c.seed);
     c.plan = plan;
-    const name = state.profile.name || 'champ';
+    const name = IC.esc(state.profile.name || 'champ');
     const goal = IC.GOALS[state.profile.goal];
     const intro = isRetry
-      ? IC.rand([`No problem — scrapped it. Fresh plan, same firepower: 🔄`,
-                 `Fine, that one's gone. Try this angle instead:`,
-                 `Coach never runs out of plans. Version ${c.seed + 1}:`])
+      ? IC.rand([`No problem, scrapped it. Here's a fresh one:`,
+                 `That one's gone. Try this instead:`,
+                 `I've got plenty more. Version ${c.seed + 1}:`])
       : IC.rand([`Here's what I'd run for <b>${plan.title}</b> in <b>${minutes} min</b>, tuned for ${goal.icon} <i>${goal.name}</i>:`,
                  `${name}, this is your <b>${minutes}-minute ${plan.title}</b> session — built around your gym's machines:`]);
     return { msgs: [{ html: intro, plan }], chips: [] };
   },
 
   /* ---------- Claude API (optional, key in Settings) ---------- */
-  async askClaude(text, state){
+  async askClaude(state){
     const p = state.profile;
     const eq = IC.EQUIPMENT.filter(e => state.equipment[e.id]).map(e => e.name).join(', ') || 'bodyweight only';
     const recent = state.sessions.slice(-5).map(s =>
-      `${new Date(s.date).toLocaleDateString()}: ${s.title} (${Math.round(s.volume)} kg volume)`).join('; ') || 'none yet';
-    const system = `You are IronCoach, an elite, motivating personal trainer inside a gym app. Keep answers under 150 words, warm but direct, with concrete numbers. The user's #1 goal is losing belly fat — weave in relevant hints when natural.
+      `${new Date(s.date).toLocaleDateString()}: ${s.title} (${Math.round(s.volume)} kg volume${s.prs && s.prs.length ? ', new record' : ''})`).join('; ') || 'none yet';
+    const system = `You are IronCoach, an elite, motivating personal trainer inside a gym app. Keep answers under 150 words, warm but direct, with concrete numbers. The user's #1 goal is losing belly fat — weave in relevant hints when natural. For sharp pain, injury or medical symptoms, tell them to stop and see a professional. Use plain text with short bullets.
 User: ${p.name}, ${p.sex}, age ${p.age}, ${p.weight} kg, ${p.height} cm. Goal: ${IC.GOALS[p.goal].name}. Level: ${IC.LEVELS[p.level].name}. Trains ${p.days}x/week, ~${p.sessionLen} min.
 Available equipment: ${eq}.
 Recent sessions: ${recent}.
 The app itself builds workout plans and runs guided timers — if the user asks for a plan, tell them to name a muscle group and time so the app can build it.`;
 
-    const history = (state.chat || []).slice(-10).map(m => ({ role: m.role === 'coach' ? 'assistant' : 'user', content: m.text || '…' }));
-    history.push({ role: 'user', content: text });
+    /* the chat already ends with the question being asked; turns must alternate and open with the user */
+    const history = [];
+    for (const m of state.chat.slice(-14)){
+      const role = m.role === 'coach' ? 'assistant' : 'user', content = (m.text || '').trim() || (m.plan ? `[plan: ${m.plan.title}]` : '');
+      if (!content || (!history.length && role === 'assistant')) continue;
+      const prev = history[history.length - 1];
+      if (prev && prev.role === role) prev.content += '\n' + content; else history.push({ role, content });
+    }
 
     const res = await fetch('https://api.anthropic.com/v1/messages', {
       method: 'POST',
@@ -155,15 +170,18 @@ The app itself builds workout plans and runs guided timers — if the user asks 
         'anthropic-version': '2023-06-01',
         'anthropic-dangerous-direct-browser-access': 'true',
       },
-      body: JSON.stringify({ model: state.settings.model || 'claude-haiku-4-5-20251001',
-        max_tokens: 500, system, messages: history }),
+      body: JSON.stringify({ model: state.settings.model,
+        max_tokens: 4000, output_config: { effort: 'low' }, system, messages: history }),
     });
     if (!res.ok){
       const e = await res.json().catch(() => ({}));
       throw new Error((e.error && e.error.message) || `HTTP ${res.status}`);
     }
     const data = await res.json();
-    return data.content.filter(b => b.type === 'text').map(b => b.text).join('\n');
+    if (data.stop_reason === 'refusal') throw new Error('it declined that question');
+    const text = data.content.filter(b => b.type === 'text').map(b => b.text).join('\n').trim();
+    if (!text) throw new Error('the reply was empty');
+    return IC.esc(text).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/^[-*] /gm, '• ').replace(/^#+ (.+)$/gm, '<b>$1</b>').replace(/\n/g, '<br>');
   },
 };
 })();

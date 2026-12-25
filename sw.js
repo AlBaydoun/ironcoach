@@ -1,8 +1,11 @@
 /* IronCoach service worker — network-first with offline fallback */
-const CACHE = 'ironcoach-v2';
+const CACHE = 'ironcoach-v3';
 const ASSETS = [
   './', './index.html', './css/style.css', './manifest.webmanifest',
-  './js/data.js', './js/anim.js', './js/charts.js', './js/coach.js', './js/workout.js', './js/app.js',
+  './js/data.js', './js/platform.js', './js/anim.js', './js/charts.js', './js/coach.js', './js/workout.js', './js/app.js',
+  './fonts/barlow-latin-400-normal.woff2', './fonts/barlow-latin-600-normal.woff2', './fonts/barlow-latin-700-normal.woff2',
+  './fonts/barlow-condensed-latin-700-normal.woff2', './fonts/barlow-condensed-latin-800-normal.woff2',
+  './assets/hero.jpg', './assets/coach.jpg',
   './icons/icon.svg', './icons/icon-192.png', './icons/icon-512.png',
 ];
 
@@ -20,10 +23,9 @@ self.addEventListener('fetch', e => {
   e.respondWith(
     fetch(e.request)
       .then(res => {
-        const copy = res.clone();
-        caches.open(CACHE).then(c => c.put(e.request, copy));
+        if (res.ok){ const copy = res.clone(); caches.open(CACHE).then(c => c.put(e.request, copy)); }
         return res;
       })
-      .catch(() => caches.match(e.request).then(r => r || caches.match('./index.html')))
+      .catch(() => caches.match(e.request).then(r => r || (e.request.mode === 'navigate' ? caches.match('./index.html') : Response.error())))
   );
 });

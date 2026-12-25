@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no">
-<meta name="theme-color" content="#0C1117">
+<meta name="theme-color" content="#07090D">
 <meta name="description" content="IronCoach — your AI personal trainer. Build workouts, track every session, burn belly fat.">
 <title>IronCoach — AI Personal Trainer</title>
 <link rel="manifest" href="manifest.webmanifest">
@@ -47,8 +47,8 @@
       <span id="tb-title">IronCoach</span>
     </div>
     <div class="tb-right">
-      <span id="tb-streak" class="streak-pill" title="Workouts this week">🔥 0</span>
-      <button id="btn-settings" class="icon-btn" aria-label="Settings">⚙</button>
+      <span id="tb-streak" class="streak-pill" title="Workouts this week"></span>
+      <button id="btn-settings" class="icon-btn" aria-label="Settings" data-icon="settings"></button>
     </div>
   </header>
 
@@ -62,11 +62,11 @@
   </main>
 
   <nav id="tabbar">
-    <button class="tab" data-screen="home"><span class="tab-ic">⌂</span>Home</button>
-    <button class="tab" data-screen="coach"><span class="tab-ic">🗨</span>Coach</button>
-    <button class="tab" data-screen="library"><span class="tab-ic">🏋</span>Exercises</button>
-    <button class="tab" data-screen="progress"><span class="tab-ic">📈</span>Progress</button>
-    <button class="tab" data-screen="gym"><span class="tab-ic">⚙</span>My Gym</button>
+    <button class="tab" data-screen="home"><span class="tab-ic" data-icon="home"></span>Home</button>
+    <button class="tab" data-screen="coach"><span class="tab-ic" data-icon="coach"></span>Coach</button>
+    <button class="tab" data-screen="library"><span class="tab-ic" data-icon="library"></span>Exercises</button>
+    <button class="tab" data-screen="progress"><span class="tab-ic" data-icon="progress"></span>Progress</button>
+    <button class="tab" data-screen="gym"><span class="tab-ic" data-icon="gym"></span>My Gym</button>
   </nav>
 </div>
 
@@ -83,6 +83,7 @@
 <div id="toast" hidden></div>
 
 <script src="js/data.js"></script>
+<script src="js/platform.js"></script>
 <script src="js/anim.js"></script>
 <script src="js/charts.js"></script>
 <script src="js/coach.js"></script>
